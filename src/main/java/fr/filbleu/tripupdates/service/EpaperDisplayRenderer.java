@@ -254,7 +254,7 @@ public class EpaperDisplayRenderer {
             drawWeatherIcon(graphics, weatherCode, x + 6, tileTop + 12);
             graphics.drawString(temperature, x + 36, tileTop + 27);
             graphics.setFont(SMALL);
-            drawWrapped(graphics, safe(description), x + 4, tileTop + 43, tileWidth - 8, 9, 1);
+            drawWrapped(graphics, safe(description), x + 4, tileTop + 48, tileWidth - 8, 9, 2);
             graphics.drawString(rain, x + 4, HEIGHT - 6);
         }
     }

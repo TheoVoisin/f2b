@@ -47,6 +47,7 @@ class EpaperDisplayRendererTest {
         assertAlertTextHasNoBorder(image);
         assertEquals(0x000000, image.getRGB(25, 233) & 0x00ffffff);
         assertPassageAreaIsExpandedAboveCompactWeather(image);
+        assertWeatherDescriptionUsesSecondLine(image);
     }
 
     @Test
@@ -86,6 +87,13 @@ class EpaperDisplayRendererTest {
         assertEquals(0x000000, image.getRGB(12, 151) & 0x00ffffff);
         assertEquals(0x000000, image.getRGB(12, 220) & 0x00ffffff);
         assertTrue(countBlackPixels(image, 12, 80, 210, 16) > 30);
+    }
+
+    private void assertWeatherDescriptionUsesSecondLine(BufferedImage image) {
+        for (int index = 1; index < 4; index++) {
+            int x = 12 + index * (376 / 4);
+            assertTrue(countBlackPixels(image, x + 4, 271, 376 / 4 - 8, 9) > 0);
+        }
     }
 
     private int countBlackPixels(java.awt.image.BufferedImage image, int x, int y, int width, int height) {
