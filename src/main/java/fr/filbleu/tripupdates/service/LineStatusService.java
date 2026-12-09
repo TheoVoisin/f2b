@@ -7,7 +7,6 @@ import com.google.transit.realtime.GtfsRealtime.EntitySelector;
 import com.google.transit.realtime.GtfsRealtime.FeedMessage;
 import com.google.transit.realtime.GtfsRealtime.TimeRange;
 import com.google.transit.realtime.GtfsRealtime.TranslatedString;
-import jakarta.annotation.PostConstruct;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
@@ -40,12 +39,9 @@ public class LineStatusService {
         this.catalog = catalog;
     }
 
-    @PostConstruct
-    void loadInitialFeed() {
-        refresh();
-    }
-
-    @Scheduled(fixedDelayString = "${filbleu.refresh-interval-ms:30000}")
+    @Scheduled(
+            initialDelayString = "${filbleu.initial-refresh-delay-ms:1000}",
+            fixedDelayString = "${filbleu.refresh-interval-ms:30000}")
     public void refresh() {
         try {
             byte[] feed = restClient.get().uri(serviceAlertsUrl).retrieve().body(byte[].class);

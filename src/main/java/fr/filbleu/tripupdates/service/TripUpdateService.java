@@ -10,7 +10,6 @@ import com.google.transit.realtime.GtfsRealtime.FeedMessage;
 import com.google.transit.realtime.GtfsRealtime.TripDescriptor;
 import com.google.transit.realtime.GtfsRealtime.TripUpdate.StopTimeEvent;
 import com.google.transit.realtime.GtfsRealtime.TripUpdate.StopTimeUpdate;
-import jakarta.annotation.PostConstruct;
 import java.io.IOException;
 import java.time.Instant;
 import java.time.Duration;
@@ -52,12 +51,9 @@ public class TripUpdateService {
         this.lineStatusService = lineStatusService;
     }
 
-    @PostConstruct
-    void loadInitialFeed() {
-        refresh();
-    }
-
-    @Scheduled(fixedDelayString = "${filbleu.refresh-interval-ms:30000}")
+    @Scheduled(
+            initialDelayString = "${filbleu.initial-refresh-delay-ms:1000}",
+            fixedDelayString = "${filbleu.refresh-interval-ms:30000}")
     public void refresh() {
         try {
             byte[] feed = restClient.get().uri(tripUpdatesUrl).retrieve().body(byte[].class);

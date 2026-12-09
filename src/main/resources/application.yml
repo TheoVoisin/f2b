@@ -5,7 +5,9 @@ server:
   port: ${PORT:8080}
   forward-headers-strategy: framework
 filbleu:
+  initial-refresh-delay-ms: 1000
   refresh-interval-ms: 30000
+  static-gtfs-refresh-interval-ms: 86400000
   service-alerts-url: https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts
   devices-file: ${FILBLEU_DEVICES_FILE:./data/devices.json}
   security:

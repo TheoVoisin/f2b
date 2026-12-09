@@ -1,6 +1,5 @@
 package fr.filbleu.tripupdates.infrastructure.gtfs;
 
-import jakarta.annotation.PostConstruct;
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -26,6 +25,7 @@ import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -54,7 +54,9 @@ public class GtfsStaticCatalog {
         this.restClient = restClient;
     }
 
-    @PostConstruct
+    @Scheduled(
+            initialDelayString = "${filbleu.initial-refresh-delay-ms:1000}",
+            fixedDelayString = "${filbleu.static-gtfs-refresh-interval-ms:86400000}")
     void load() {
         try {
             byte[] archive = restClient.get().uri(staticGtfsUrl).retrieve().body(byte[].class);

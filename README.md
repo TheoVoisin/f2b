@@ -1,6 +1,6 @@
 # Fil Bleu Box
 
-A small Spring Boot REST API that downloads the Fil Bleu static GTFS schedule at startup, then fetches the live GTFS-Realtime trip updates every 30 seconds.
+A small Spring Boot REST API that loads the Fil Bleu static GTFS schedule in the background after startup, then fetches the live GTFS-Realtime trip updates every 30 seconds.
 
 The realtime feed is Protocol Buffers, not JSON. The server joins its trip, route, and stop IDs with the static GTFS schedule so the API can filter by line number, stop name, and direction. Since realtime trip IDs differ from the static schedule, route and direction are inferred from matching updated stop IDs and stop sequences in `stop_times.txt`.
 
@@ -15,7 +15,7 @@ The realtime feed is Protocol Buffers, not JSON. The server joins its trip, rout
 mvn spring-boot:run
 ```
 
-The server listens on port `8080` by default. The initial realtime fetch happens during startup; later failed refreshes are logged and do not replace the last successfully fetched data.
+The server listens on port `8080` by default. Static schedule and realtime data are fetched in the background shortly after startup, so a slow upstream service does not prevent the server from starting. Failed realtime refreshes are logged and do not replace the last successfully fetched data. HTTP calls to upstream services have 10-second connection and 30-second response timeouts.
 
 The administration space is available at `http://localhost:8080/` and requires a login. The `admin` account can manage devices and browse lines. The login page also provides a **Visualisation** button to browse lines and stops without signing in; this read-only access does not include device management. The admin credentials are configured by `filbleu.security.users.admin.*` in `application.yml`; override them for deployments rather than using the development defaults.
 
