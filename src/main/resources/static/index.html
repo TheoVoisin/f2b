@@ -165,19 +165,61 @@
             .layout { grid-template-columns: 1fr; }
         }
         @media (max-width: 540px) {
-            .topbar { padding: 15px 18px; }
+            body { min-width: 0; }
+            .topbar { padding: 12px 14px; }
+            .brand { gap: 9px; }
+            .brand-mark { width: 34px; height: 34px; }
             .topbar-label { font-size: 11px; }
-            main { width: calc(100% - 28px); }
-            .card-heading { padding: 17px; }
-            .browse-card { padding: 18px; }
+            main { width: calc(100% - 24px); margin: 18px auto; }
+            .page-heading { margin-bottom: 18px; }
+            .eyebrow { margin-bottom: 5px; font-size: 10px; }
+            h1 { font-size: 27px; }
+            .subtitle { margin-top: 5px; font-size: 13px; line-height: 1.45; }
+            .tabs { position: sticky; top: 0; z-index: 5; margin-bottom: 14px; }
+            .tab { flex: 1; min-height: 44px; padding: 0 8px; }
+            .layout { gap: 14px; }
+            .card { border-radius: 12px; }
+            .card-heading { padding: 13px 14px; }
+            .card-heading h2 { font-size: 15px; }
+            .card-heading .secondary-button { min-height: 42px; }
+            .form-card { padding: 17px; }
+            .browse-card { padding: 16px; }
+            .browse-intro { margin-bottom: 16px; font-size: 12px; }
             .browse-selectors { grid-template-columns: 1fr; gap: 12px; }
-            .browse-heading { align-items: flex-start; }
-            .browse-refresh { min-height: 32px; padding: 0 9px; font-size: 11px; }
-            .stop-item { grid-template-columns: 30px minmax(0, 1fr); gap: 9px; }
+            .browse-heading { gap: 8px; }
+            .browse-refresh { min-height: 42px; padding: 0 10px; font-size: 11px; }
+            .table-wrap { overflow: visible; }
+            table, tbody { display: block; }
+            thead { display: none; }
+            tbody tr {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) auto;
+                gap: 8px 10px;
+                padding: 14px;
+                border-top: 1px solid #eef1f3;
+            }
+            tbody td { min-width: 0; padding: 0; border: 0; }
+            tbody td:first-child { grid-column: 1; }
+            tbody td:nth-child(2) { display: block; grid-column: 1; color: #435966; font-size: 12px; }
+            tbody td:nth-child(2)::before { content: "Trajet : "; color: #74828c; font-weight: 600; }
+            tbody td:nth-child(3) { grid-column: 2; grid-row: 1; align-self: start; }
+            tbody td:nth-child(4) { grid-column: 1 / -1; padding-top: 8px; border-top: 1px solid #eef1f3; }
+            tbody td.empty-state { display: block; grid-column: 1 / -1; padding: 32px 12px; border: 0; }
+            .device-name, .device-uuid { max-width: none; }
+            .device-uuid { font-size: 9px; }
+            .badge { padding: 6px 8px; font-size: 10px; }
+            .actions { gap: 8px; }
+            .icon-button { width: 44px; min-height: 44px; }
+            input, select { min-height: 46px; font-size: 16px; }
+            .primary-button, .secondary-button, .danger-button { min-height: 44px; }
+            .register-row .primary-button { min-width: 92px; }
+            .form-actions { position: sticky; bottom: 0; padding: 10px 0 max(10px, env(safe-area-inset-bottom)); background: #fff; }
+            .stop-item { grid-template-columns: 28px minmax(0, 1fr); gap: 8px; padding: 10px; }
             .upcoming-trips { grid-column: 2; width: 100%; }
-            th, td { padding-right: 12px; padding-left: 12px; }
-            th:nth-child(2), td:nth-child(2) { display: none; }
-            .device-name, .device-uuid { max-width: 145px; }
+            .passage { padding: 8px; }
+            .info-dialog, .display-dialog { width: calc(100% - 16px); max-height: 92dvh; border-radius: 12px; }
+            .dialog-heading { padding: 14px; }
+            .dialog-body { max-height: calc(92dvh - 58px); padding: 14px; }
         }
     </style>
 </head>
