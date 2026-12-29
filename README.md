@@ -170,6 +170,8 @@ Content-Type: application/json
 {"uuid":"550e8400-e29b-41d4-a716-446655440000"}
 ```
 
+In the administration page, enter the device's UUID manually or use the generate button to create one.
+
 The device registry supports `GET /api/devices`, `GET /api/devices/{uuid}`, `PUT /api/devices/{uuid}`, and `DELETE /api/devices/{uuid}`; these management routes require the `admin` account. `GET /api/devices/ping`, `GET /api/devices/{uuid}/infos`, and `GET /api/devices/{uuid}/display` remain available without login for device clients. `PUT` replaces the device's query settings:
 
 ```json

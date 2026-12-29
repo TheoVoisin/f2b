@@ -91,22 +91,23 @@ public class EpaperDisplayRenderer implements DisplayInterface {
 
     private void drawHeader(Graphics2D graphics, DeviceInfosResult infos, boolean largeTypography) {
         graphics.setColor(Color.BLACK);
-        graphics.fillRect(0, 0, WIDTH, 31);
+        graphics.fillRect(0, 0, WIDTH, largeTypography ? 39 : 31);
         graphics.setColor(Color.WHITE);
         graphics.setFont(largeTypography ? BOLD.deriveFont(26f) : BOLD);
-        graphics.drawString(LocalTime.now(DISPLAY_ZONE).format(TIME_FORMAT), MARGIN, largeTypography ? 28 : 20);
+        graphics.drawString(LocalTime.now(DISPLAY_ZONE).format(TIME_FORMAT), MARGIN, largeTypography ? 32 : 20);
         String date = LocalDate.now(DISPLAY_ZONE).format(DATE_FORMAT).toUpperCase(Locale.FRENCH);
         graphics.setFont(BOLD);
         FontMetrics metrics = graphics.getFontMetrics();
         int dateX = (WIDTH - metrics.stringWidth(date)) / 2;
-        graphics.drawString(date, dateX, 20);
+        int headerBaseline = largeTypography ? 25 : 20;
+        graphics.drawString(date, dateX, headerBaseline);
         String commune = safe(infos.weather().commune());
         int communeWidth = Math.max(0, WIDTH - MARGIN - (dateX + metrics.stringWidth(date)) - MARGIN);
         drawFitted(
                 graphics,
                 commune,
                 WIDTH - MARGIN - Math.min(metrics.stringWidth(commune), communeWidth),
-                20,
+                headerBaseline,
                 communeWidth);
 
         graphics.setColor(Color.BLACK);
@@ -114,11 +115,12 @@ public class EpaperDisplayRenderer implements DisplayInterface {
         drawFitted(graphics,
                 "Ligne " + safe(infos.device().line()) + "  >  " + safe(infos.device().direction()),
                 MARGIN,
-                46,
+                largeTypography ? 50 : 46,
                 222);
         graphics.setFont(BOLD);
-        drawFitted(graphics, stopName(infos), MARGIN, 62, CONTENT_WIDTH);
-        graphics.drawLine(MARGIN, 68, WIDTH - MARGIN, 68);
+        drawFitted(graphics, stopName(infos), MARGIN, largeTypography ? 66 : 62, CONTENT_WIDTH);
+        int separatorY = largeTypography ? 72 : 68;
+        graphics.drawLine(MARGIN, separatorY, WIDTH - MARGIN, separatorY);
     }
 
     private String stopName(DeviceInfosResult infos) {
@@ -178,13 +180,13 @@ public class EpaperDisplayRenderer implements DisplayInterface {
                 String time = trip.arrivalTime() == null
                         ? formatTime(trip.scheduledArrivalTime())
                         : formatTime(trip.arrivalTime());
-                graphics.setFont(ARRIVAL_TIME.deriveFont(22f));
+                graphics.setFont(ARRIVAL_TIME.deriveFont(largeTypography ? 24f : 22f));
                 graphics.drawString(time, MARGIN + 28, rowY + 26);
                 graphics.setFont(SMALL);
                 graphics.drawString(
                         trip.arrivalTime() == null ? "THEORIQUE" : "TEMPS REEL",
                         MARGIN + 28,
-                        rowY + 40);
+                        rowY + (largeTypography ? 42 : 40));
                 drawDownstreamArrivals(graphics, trip.downstreamArrivals(), rowY, largeTypography);
             }
         }

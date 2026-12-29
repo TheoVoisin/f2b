@@ -260,9 +260,16 @@
             <aside>
                 <section class="card form-card" aria-labelledby="register-title">
                     <h2 id="register-title">Enregistrer un appareil</h2>
-                    <p class="form-intro">Générez un identifiant UUID unique pour créer un nouvel appareil.</p>
+                    <p class="form-intro">Saisissez l’UUID de l’appareil ou générez-en un nouveau.</p>
                     <form id="register-form">
-                        <button class="primary-button" type="submit">Générer</button>
+                        <div class="field">
+                            <label for="register-uuid">UUID</label>
+                            <div class="register-row">
+                                <input id="register-uuid" name="uuid" type="text" autocomplete="off" spellcheck="false" pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" title="Saisissez un UUID au format 550e8400-e29b-41d4-a716-446655440000." placeholder="550e8400-e29b-41d4-a716-446655440000" required>
+                                <button class="secondary-button" id="generate-uuid" type="button">Générer</button>
+                            </div>
+                        </div>
+                        <button class="primary-button" type="submit">Enregistrer l’appareil</button>
                     </form>
                     <hr class="divider">
                     <form id="settings-form">
@@ -386,6 +393,8 @@
         const notice = document.getElementById("notice");
         const settingsForm = document.getElementById("settings-form");
         const registerForm = document.getElementById("register-form");
+        const registerUuid = document.getElementById("register-uuid");
+        const generateUuidButton = document.getElementById("generate-uuid");
         const settingsFields = [...settingsForm.querySelectorAll("input[name], select[name]")];
         const settingsUuid = document.getElementById("settings-uuid");
         const infoDialog = document.getElementById("info-dialog");
@@ -1051,21 +1060,28 @@
             const button = registerForm.querySelector("button[type=submit]");
             button.disabled = true;
             try {
-                if (!globalThis.crypto?.randomUUID) {
-                    throw new Error("La génération d’UUID n’est pas disponible dans ce navigateur.");
-                }
                 const device = await request(API, {
                     method: "POST",
-                    body: JSON.stringify({ uuid: crypto.randomUUID() })
+                    body: JSON.stringify({ uuid: registerUuid.value.trim() })
                 });
                 await loadDevices();
                 await editDevice(device.uuid);
-                showNotice("Appareil généré et enregistré. Vous pouvez maintenant renseigner ses paramètres.");
+                registerUuid.value = "";
+                showNotice("Appareil enregistré. Vous pouvez maintenant renseigner ses paramètres.");
             } catch (error) {
                 showNotice(`Impossible d’enregistrer l’appareil : ${error.message}`, true);
             } finally {
                 button.disabled = false;
             }
+        });
+
+        generateUuidButton.addEventListener("click", () => {
+            clearNotice();
+            if (!globalThis.crypto?.randomUUID) {
+                showNotice("La génération d’UUID n’est pas disponible dans ce navigateur.", true);
+                return;
+            }
+            registerUuid.value = crypto.randomUUID();
         });
 
         settingsForm.addEventListener("submit", async event => {

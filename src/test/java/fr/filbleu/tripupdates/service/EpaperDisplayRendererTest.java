@@ -96,6 +96,7 @@ class EpaperDisplayRendererTest {
         BufferedImage standardV2 = ImageIO.read(new ByteArrayInputStream(standardV2Renderer.render(infos)));
 
         assertTrue(countWhitePixels(standardV2, 12, 0, 85, 31) > countWhitePixels(standard, 12, 0, 85, 31));
+        assertTrue(countBlackPixels(standardV2, 40, 105, 80, 27) > countBlackPixels(standard, 40, 105, 80, 27));
         assertTrue(countBlackPixels(standardV2, 124, 110, 62, 25) > countBlackPixels(standard, 124, 110, 62, 25));
     }
 
