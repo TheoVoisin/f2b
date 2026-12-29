@@ -5,6 +5,12 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -14,16 +20,13 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -33,12 +36,18 @@ import org.springframework.web.client.RestClientException;
 @Component
 public class GtfsStaticCatalog {
 
+    private static final Logger log = LoggerFactory.getLogger(GtfsStaticCatalog.class);
+
     private final RestClient restClient;
+
+    @Value("${filbleu.static-gtfs-refresh-interval-ms:86400000}")
+    private long staticGtfsRefreshIntervalMs = 86400000;
 
     @Value("${filbleu.static-gtfs-url:https://data.tours-metropole.fr/api/v2/catalog/datasets/horaires-temps-reel-gtfsrt-reseau-filbleu-tmvl/alternative_exports/filbleu_gtfszip}")
     private String staticGtfsUrl =
             "https://data.tours-metropole.fr/api/v2/catalog/datasets/horaires-temps-reel-gtfsrt-reseau-filbleu-tmvl/alternative_exports/filbleu_gtfszip";
 
+    private volatile Instant lastSuccessfulLoadAt;
     private Map<String, Route> routes = Map.of();
     private Map<String, Stop> stops = Map.of();
     private Map<String, Trip> trips = Map.of();
@@ -56,8 +65,14 @@ public class GtfsStaticCatalog {
 
     @Scheduled(
             initialDelayString = "${filbleu.initial-refresh-delay-ms:1000}",
-            fixedDelayString = "${filbleu.static-gtfs-refresh-interval-ms:86400000}")
+            fixedDelayString = "${filbleu.static-gtfs-retry-interval-ms:300000}")
     void load() {
+        Instant now = Instant.now();
+        Instant lastSuccessfulLoad = lastSuccessfulLoadAt;
+        if (lastSuccessfulLoad != null
+                && Duration.between(lastSuccessfulLoad, now).toMillis() < staticGtfsRefreshIntervalMs) {
+            return;
+        }
         try {
             byte[] archive = restClient.get().uri(staticGtfsUrl).retrieve().body(byte[].class);
             if (archive == null) {
@@ -74,8 +89,9 @@ public class GtfsStaticCatalog {
             serviceCalendars = catalog.serviceCalendars();
             serviceExceptions = catalog.serviceExceptions();
             agencyTimeZone = catalog.agencyTimeZone();
+            lastSuccessfulLoadAt = Instant.now();
         } catch (RestClientException | IOException exception) {
-            throw new IllegalStateException("Unable to load the Fil Bleu static GTFS schedule", exception);
+            log.warn("Unable to load the Fil Bleu static GTFS schedule; will retry later", exception);
         }
     }
 

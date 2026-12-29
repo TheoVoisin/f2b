@@ -15,7 +15,9 @@ The realtime feed is Protocol Buffers, not JSON. The server joins its trip, rout
 mvn spring-boot:run
 ```
 
-The server listens on port `8080` by default. Static schedule and realtime data are fetched in the background shortly after startup, so a slow upstream service does not prevent the server from starting. Failed realtime refreshes are logged and do not replace the last successfully fetched data. HTTP calls to upstream services have 10-second connection and 30-second response timeouts.
+The server listens on port `8080` by default. Static schedule and realtime data are fetched in the background shortly after startup, so a slow upstream service does not prevent the server from starting. A failed static-schedule download is logged as a warning and retried every five minutes; the schedule is refreshed only when its configured refresh interval has elapsed. Failed realtime refreshes are logged and do not replace the last successfully fetched data. HTTP calls to upstream services have 10-second connection and 30-second response timeouts. The container must be able to make outbound HTTPS requests to the configured feed URLs.
+
+The shared outbound HTTP client does not verify HTTPS certificates or hostnames. This is insecure and makes upstream HTTPS connections vulnerable to interception; use only when required by the upstream environment.
 
 The administration space is available at `http://localhost:8080/` and requires a login. The `admin` account can manage devices and browse lines. The login page also provides a **Visualisation** button to browse lines and stops without signing in; this read-only access does not include device management. The admin credentials are configured by `filbleu.security.users.admin.*` in `application.yml`; override them for deployments rather than using the development defaults.
 
@@ -31,11 +33,27 @@ docker build -t fil-bleu-box .
 
 ### Docker Compose
 
-The included `compose.yaml` runs that image, mounts `config/application.yml` read-only for external configuration, and persists the device registry in the host's `data` directory. From the project root, edit `config/application.yml` to set deployment-specific values and run:
+The included `compose.yaml` builds and runs the image, mounts `config/application.yml` read-only for external configuration, and persists the device registry in the host's `data` directory. From the project root, edit `config/application.yml` to set deployment-specific values and run:
 
 ```powershell
-docker compose up -d
+docker compose up -d --build
 ```
+
+### Build from Ubuntu
+
+The script always rebuilds the image. Choose one mode:
+
+```bash
+# Rebuild and start locally on port 8080
+chmod +x deploy.sh
+./deploy.sh local
+
+# Rebuild and push to a registry (authenticate first)
+docker login ghcr.io
+./deploy.sh push ghcr.io/OWNER/fil-bleu-box:latest
+```
+
+Replace `ghcr.io/OWNER/fil-bleu-box:latest` with the image path for your registry. The `local` mode starts the Compose service and uses the persistent `config` and `data` directories. The `push` mode only pushes the rebuilt image; it does not start the service.
 
 The app is available at `http://localhost:8080/`. To see its logs or stop it:
 
@@ -179,6 +197,8 @@ Override the feed URLs, weather service URLs, refresh interval, or device regist
 | `filbleu.service-alerts-url` | `https://data.filbleu.fr/ws-tr/gtfs-rt/opendata/service-alerts` |
 | `filbleu.static-gtfs-url` | Fil Bleu's `filbleu_gtfs.zip` export on data.tours-metropole.fr |
 | `filbleu.refresh-interval-ms` | `30000` |
+| `filbleu.static-gtfs-refresh-interval-ms` | `86400000` |
+| `filbleu.static-gtfs-retry-interval-ms` | `300000` |
 | `weather.geocoding-url` | `https://geo.api.gouv.fr/communes` |
 | `weather.forecast-url` | `https://api.open-meteo.com/v1/forecast` |
 | `filbleu.devices-file` | `./data/devices.json` (`FILBLEU_DEVICES_FILE` environment variable can override it) |

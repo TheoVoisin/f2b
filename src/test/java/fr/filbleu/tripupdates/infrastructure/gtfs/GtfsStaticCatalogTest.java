@@ -1,5 +1,6 @@
 package fr.filbleu.tripupdates.infrastructure.gtfs;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -15,9 +16,24 @@ import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.Test;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
 class GtfsStaticCatalogTest {
+
+    @Test
+    void retriesAfterFailedDownloadWithoutFailingTheScheduledTask() throws Exception {
+        RestClient restClient = mock(RestClient.class, RETURNS_DEEP_STUBS);
+        when(restClient.get().uri(anyString()).retrieve().body(byte[].class))
+                .thenThrow(new ResourceAccessException("Connection reset"))
+                .thenReturn(smallGtfsArchive());
+        GtfsStaticCatalog catalog = new GtfsStaticCatalog(restClient);
+
+        assertDoesNotThrow(catalog::load);
+        catalog.load();
+
+        assertEquals("Line 2", catalog.route("route-1").longName());
+    }
 
     @Test
     void resolvesScheduledArrivalAtConfiguredStopEvenWhenItIsATerminalStop() throws Exception {

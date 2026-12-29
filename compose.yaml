@@ -1,6 +1,7 @@
 services:
   fil-bleu-box:
-    image: fil-bleu-box:latest
+    image: ${FILBLEU_IMAGE:-fil-bleu-box:latest}
+    build: .
     ports:
       - "8080:8080"
     environment:
