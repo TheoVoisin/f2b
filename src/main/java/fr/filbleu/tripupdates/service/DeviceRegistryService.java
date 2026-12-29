@@ -84,6 +84,26 @@ public class DeviceRegistryService {
             String stopId,
             String postalCode,
             List<String> downstreamStopIds) {
+        return update(
+                uuid,
+                name,
+                line,
+                direction,
+                stopId,
+                postalCode,
+                downstreamStopIds,
+                DisplayInterface.DEFAULT_ID);
+    }
+
+    public synchronized Device update(
+            UUID uuid,
+            String name,
+            String line,
+            String direction,
+            String stopId,
+            String postalCode,
+            List<String> downstreamStopIds,
+            String interfaceId) {
         find(uuid);
         requireText(name, "name");
         requireText(line, "line");
@@ -104,6 +124,7 @@ public class DeviceRegistryService {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "At most two distinct downstream stops may be configured");
         }
+        requireText(interfaceId, "interfaceId");
 
         Device device = new Device(
                 uuid,
@@ -112,7 +133,8 @@ public class DeviceRegistryService {
                 direction.trim(),
                 stopId.trim(),
                 postalCode,
-                normalizedDownstreamStopIds);
+                normalizedDownstreamStopIds,
+                interfaceId.trim());
         Map<UUID, Device> updatedDevices = new LinkedHashMap<>(devices);
         updatedDevices.put(uuid, device);
         persist(updatedDevices);
@@ -150,7 +172,8 @@ public class DeviceRegistryService {
                             device.direction(),
                             device.stopId(),
                             device.postalCode(),
-                            device.downstreamStopIds());
+                            device.downstreamStopIds(),
+                            device.interfaceId());
                 }
                 devices.put(entry.getKey(), device);
             }

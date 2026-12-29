@@ -24,10 +24,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import javax.imageio.ImageIO;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 
 @Service
-public class EpaperDisplayRenderer {
+public class EpaperDisplayRenderer implements DisplayInterface {
 
     public static final int WIDTH = 400;
     public static final int HEIGHT = 300;
@@ -42,16 +43,40 @@ public class EpaperDisplayRenderer {
     private static final Font BOLD = new Font(Font.SANS_SERIF, Font.BOLD, 13);
     private static final Font ARRIVAL_TIME = new Font(Font.SANS_SERIF, Font.BOLD, 20);
 
+    @Override
+    public String id() {
+        return DisplayInterface.DEFAULT_ID;
+    }
+
+    @Override
+    public String name() {
+        return "Standard";
+    }
+
+    @Override
+    public MediaType contentType() {
+        return MediaType.IMAGE_PNG;
+    }
+
+    @Override
     public byte[] render(DeviceInfosResult infos) throws IOException {
+        return render(infos, false);
+    }
+
+    public byte[] renderStandardV2(DeviceInfosResult infos) throws IOException {
+        return render(infos, true);
+    }
+
+    private byte[] render(DeviceInfosResult infos, boolean largeTypography) throws IOException {
         BufferedImage image = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_BYTE_BINARY);
         Graphics2D graphics = image.createGraphics();
         try {
             graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
             graphics.setColor(Color.WHITE);
             graphics.fillRect(0, 0, WIDTH, HEIGHT);
-            drawHeader(graphics, infos);
+            drawHeader(graphics, infos, largeTypography);
             drawAlertPanel(graphics, infos.lineStatus());
-            drawTrips(graphics, infos.trips(), 94);
+            drawTrips(graphics, infos.trips(), 94, largeTypography);
             drawWeather(graphics, infos.weather(), 220);
         } finally {
             graphics.dispose();
@@ -64,13 +89,14 @@ public class EpaperDisplayRenderer {
         return output.toByteArray();
     }
 
-    private void drawHeader(Graphics2D graphics, DeviceInfosResult infos) {
+    private void drawHeader(Graphics2D graphics, DeviceInfosResult infos, boolean largeTypography) {
         graphics.setColor(Color.BLACK);
         graphics.fillRect(0, 0, WIDTH, 31);
         graphics.setColor(Color.WHITE);
-        graphics.setFont(BOLD);
-        graphics.drawString(LocalTime.now(DISPLAY_ZONE).format(TIME_FORMAT), MARGIN, 20);
+        graphics.setFont(largeTypography ? BOLD.deriveFont(26f) : BOLD);
+        graphics.drawString(LocalTime.now(DISPLAY_ZONE).format(TIME_FORMAT), MARGIN, largeTypography ? 28 : 20);
         String date = LocalDate.now(DISPLAY_ZONE).format(DATE_FORMAT).toUpperCase(Locale.FRENCH);
+        graphics.setFont(BOLD);
         FontMetrics metrics = graphics.getFontMetrics();
         int dateX = (WIDTH - metrics.stringWidth(date)) / 2;
         graphics.drawString(date, dateX, 20);
@@ -131,7 +157,8 @@ public class EpaperDisplayRenderer {
         }
     }
 
-    private void drawTrips(Graphics2D graphics, List<UpcomingTripResult> trips, int titleY) {
+    private void drawTrips(
+            Graphics2D graphics, List<UpcomingTripResult> trips, int titleY, boolean largeTypography) {
         graphics.setColor(Color.BLACK);
         graphics.setFont(BOLD.deriveFont(15f));
         graphics.drawString("PROCHAINS PASSAGES", MARGIN, titleY);
@@ -158,7 +185,7 @@ public class EpaperDisplayRenderer {
                         trip.arrivalTime() == null ? "THEORIQUE" : "TEMPS REEL",
                         MARGIN + 28,
                         rowY + 40);
-                drawDownstreamArrivals(graphics, trip.downstreamArrivals(), rowY);
+                drawDownstreamArrivals(graphics, trip.downstreamArrivals(), rowY, largeTypography);
             }
         }
     }
@@ -197,7 +224,10 @@ public class EpaperDisplayRenderer {
     }
 
     private void drawDownstreamArrivals(
-            Graphics2D graphics, List<DownstreamStopArrivalResult> arrivals, int rowTop) {
+            Graphics2D graphics,
+            List<DownstreamStopArrivalResult> arrivals,
+            int rowTop,
+            boolean largeTypography) {
         if (arrivals == null || arrivals.isEmpty()) {
             return;
         }
@@ -209,11 +239,11 @@ public class EpaperDisplayRenderer {
             int x = startX + index * columnWidth;
             graphics.setFont(SMALL);
             drawFitted(graphics, arrival.stopName(), x, rowTop + 13, columnWidth - 4);
-            graphics.setFont(SMALL.deriveFont(Font.BOLD, 12f));
+            graphics.setFont(SMALL.deriveFont(Font.BOLD, largeTypography ? 22f : 12f));
             String time = arrival.arrivalTime() == null
                     ? formatTime(arrival.scheduledArrivalTime())
                     : formatTime(arrival.arrivalTime());
-            graphics.drawString(time, x, rowTop + 30);
+            graphics.drawString(time, x, rowTop + (largeTypography ? 39 : 30));
         }
     }
 

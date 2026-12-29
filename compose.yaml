@@ -1,7 +1,19 @@
 services:
+  fil-bleu-box-data-permissions:
+    image: ${FILBLEU_IMAGE:-ghcr.io/theovoisin/f2b:latest}
+    entrypoint: ["chown"]
+    command: ["-R", "10001:10001", "/app/data"]
+    user: "0:0"
+    volumes:
+      - ./data:/app/data
+    restart: "no"
+
   fil-bleu-box:
-    image: ${FILBLEU_IMAGE:-fil-bleu-box:latest}
+    image: ${FILBLEU_IMAGE:-ghcr.io/theovoisin/f2b:latest}
     build: .
+    depends_on:
+      fil-bleu-box-data-permissions:
+        condition: service_completed_successfully
     ports:
       - "8080:8080"
     environment:

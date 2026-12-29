@@ -8,5 +8,6 @@ public record DeviceSettingsRequest(
         String direction,
         String stopId,
         String postalCode,
-        List<String> downstreamStopIds) {
+        List<String> downstreamStopIds,
+        String interfaceId) {
 }

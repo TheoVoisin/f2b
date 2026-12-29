@@ -11,18 +11,35 @@ public record Device(
         String direction,
         String stopId,
         String postalCode,
-        List<String> downstreamStopIds) {
+        List<String> downstreamStopIds,
+        String interfaceId) {
+
+    public static final String DEFAULT_INTERFACE_ID = "epaper";
 
     public Device {
         downstreamStopIds = downstreamStopIds == null ? List.of() : List.copyOf(downstreamStopIds);
+        interfaceId = interfaceId == null || interfaceId.isBlank()
+                ? DEFAULT_INTERFACE_ID
+                : interfaceId;
+    }
+
+    public Device(
+            UUID uuid,
+            String name,
+            String line,
+            String direction,
+            String stopId,
+            String postalCode,
+            List<String> downstreamStopIds) {
+        this(uuid, name, line, direction, stopId, postalCode, downstreamStopIds, DEFAULT_INTERFACE_ID);
     }
 
     public Device(UUID uuid, String name, String line, String direction, String stopId, String postalCode) {
-        this(uuid, name, line, direction, stopId, postalCode, List.of());
+        this(uuid, name, line, direction, stopId, postalCode, List.of(), DEFAULT_INTERFACE_ID);
     }
 
     public static Device registered(UUID uuid) {
-        return new Device(uuid, uuid.toString(), null, null, null, null, List.of());
+        return new Device(uuid, uuid.toString(), null, null, null, null, List.of(), DEFAULT_INTERFACE_ID);
     }
 
     @JsonIgnore

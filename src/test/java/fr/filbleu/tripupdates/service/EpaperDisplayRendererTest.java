@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.UUID;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
 
 class EpaperDisplayRendererTest {
 
@@ -72,6 +73,32 @@ class EpaperDisplayRendererTest {
         assertAlertTextHasNoBorder(rendered);
     }
 
+    @Test
+    void standardV2ExposesItsOwnIdentityAndUsesTheStandardPngRenderer() throws Exception {
+        StandardV2DisplayRenderer renderer = new StandardV2DisplayRenderer(new EpaperDisplayRenderer());
+
+        BufferedImage image = ImageIO.read(new ByteArrayInputStream(renderer.render(deviceInfosWithAlertAndDelay())));
+
+        assertEquals("standard-v2", renderer.id());
+        assertEquals("Standard V2", renderer.name());
+        assertEquals(MediaType.IMAGE_PNG, renderer.contentType());
+        assertEquals(400, image.getWidth());
+        assertEquals(300, image.getHeight());
+    }
+
+    @Test
+    void standardV2UsesLargerClockAndDownstreamArrivalTimes() throws Exception {
+        EpaperDisplayRenderer standardRenderer = new EpaperDisplayRenderer();
+        StandardV2DisplayRenderer standardV2Renderer = new StandardV2DisplayRenderer(standardRenderer);
+        DeviceInfosResult infos = deviceInfosWithAlertAndDelay();
+
+        BufferedImage standard = ImageIO.read(new ByteArrayInputStream(standardRenderer.render(infos)));
+        BufferedImage standardV2 = ImageIO.read(new ByteArrayInputStream(standardV2Renderer.render(infos)));
+
+        assertTrue(countWhitePixels(standardV2, 12, 0, 85, 31) > countWhitePixels(standard, 12, 0, 85, 31));
+        assertTrue(countBlackPixels(standardV2, 124, 110, 62, 25) > countBlackPixels(standard, 124, 110, 62, 25));
+    }
+
     private void assertAlertTextHasNoBorder(BufferedImage image) {
         assertEquals(0xffffff, image.getRGB(249, 35) & 0x00ffffff);
         assertEquals(0xffffff, image.getRGB(388, 35) & 0x00ffffff);
@@ -101,6 +128,18 @@ class EpaperDisplayRendererTest {
         for (int pixelY = y; pixelY < y + height; pixelY++) {
             for (int pixelX = x; pixelX < x + width; pixelX++) {
                 if ((image.getRGB(pixelX, pixelY) & 0x00ffffff) == 0) {
+                    count++;
+                }
+            }
+        }
+        return count;
+    }
+
+    private int countWhitePixels(BufferedImage image, int x, int y, int width, int height) {
+        int count = 0;
+        for (int pixelY = y; pixelY < y + height; pixelY++) {
+            for (int pixelX = x; pixelX < x + width; pixelX++) {
+                if ((image.getRGB(pixelX, pixelY) & 0x00ffffff) == 0xffffff) {
                     count++;
                 }
             }

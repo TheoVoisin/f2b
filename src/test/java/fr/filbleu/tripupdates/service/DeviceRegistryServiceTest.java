@@ -30,6 +30,7 @@ class DeviceRegistryServiceTest {
         assertEquals(uuid, registry.register(uuid).uuid());
         assertEquals(uuid.toString(), registry.find(uuid).name());
         assertFalse(registry.find(uuid).isConfigured());
+        assertEquals("epaper", registry.find(uuid).interfaceId());
 
         Device configured = registry.update(
                 uuid,
@@ -38,9 +39,11 @@ class DeviceRegistryServiceTest {
                 "LYCEE J. MONNET",
                 "TTR:GATO-2T",
                 "37000",
-                java.util.List.of("TTR:STOP-2", "TTR:STOP-3"));
+                java.util.List.of("TTR:STOP-2", "TTR:STOP-3"),
+                "epaper");
         assertTrue(configured.isConfigured());
         assertEquals(java.util.List.of("TTR:STOP-2", "TTR:STOP-3"), configured.downstreamStopIds());
+        assertEquals("epaper", configured.interfaceId());
 
         DeviceRegistryService reloaded = new DeviceRegistryService(new ObjectMapper(), storageFile.toString());
         assertEquals(configured, reloaded.find(uuid));
@@ -108,5 +111,28 @@ class DeviceRegistryServiceTest {
         assertEquals(uuid.toString(), registry.find(uuid).name());
         assertTrue(registry.find(uuid).isConfigured());
         assertTrue(registry.find(uuid).downstreamStopIds().isEmpty());
+        assertEquals("epaper", registry.find(uuid).interfaceId());
+    }
+
+    @Test
+    void persistsSelectedDisplayInterface() {
+        Path storageFile = temporaryDirectory.resolve("devices.json");
+        UUID uuid = UUID.fromString("550e8400-e29b-41d4-a716-446655440000");
+        DeviceRegistryService registry = new DeviceRegistryService(new ObjectMapper(), storageFile.toString());
+        registry.register(uuid);
+
+        Device configured = registry.update(
+                uuid,
+                "Lobby display",
+                "2",
+                "Direction",
+                "Stop",
+                "37000",
+                java.util.List.of(),
+                "second-interface");
+
+        DeviceRegistryService reloaded = new DeviceRegistryService(new ObjectMapper(), storageFile.toString());
+        assertEquals("second-interface", configured.interfaceId());
+        assertEquals("second-interface", reloaded.find(uuid).interfaceId());
     }
 }

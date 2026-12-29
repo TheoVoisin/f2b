@@ -63,6 +63,7 @@
         .device-name { display: block; max-width: 190px; overflow: hidden; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
         .device-uuid { display: block; max-width: 190px; margin-top: 4px; overflow: hidden; color: #84919a; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
         .route { color: #435966; }
+        .device-interface { display: block; margin-top: 4px; color: #74828c; font-size: 11px; }
         .badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 999px; color: #16745f; background: #e8f6f1; font-size: 11px; font-weight: 700; white-space: nowrap; }
         .badge::before { width: 6px; height: 6px; border-radius: 50%; background: currentColor; content: ""; }
         .badge.unconfigured { color: #997122; background: #fbf3df; }
@@ -276,6 +277,13 @@
                             <input id="name" name="name" type="text" autocomplete="off" required disabled>
                         </div>
                         <div class="field">
+                            <label for="settings-interface">Interface d’affichage</label>
+                            <select id="settings-interface" name="interfaceId" required disabled>
+                                <option value="">Chargement des interfaces…</option>
+                            </select>
+                            <p class="field-hint">L’interface utilisée par cet appareil pour afficher ses informations.</p>
+                        </div>
+                        <div class="field">
                             <label for="settings-line">Ligne</label>
                             <select id="settings-line" name="line" required disabled>
                                 <option value="">Choisir une ligne</option>
@@ -364,11 +372,11 @@
     </dialog>
     <dialog class="display-dialog" id="display-dialog" aria-labelledby="display-title">
         <div class="dialog-heading">
-            <h2 id="display-title">Prévisualisation e-paper</h2>
+            <h2 id="display-title">Aperçu de l’interface d’affichage</h2>
             <button class="icon-button" id="close-display" type="button" aria-label="Fermer">✕</button>
         </div>
         <p class="display-message" id="display-message" role="status">Chargement de l’image…</p>
-        <img class="display-preview" id="display-preview" alt="Aperçu de l’écran e-paper" hidden>
+        <img class="display-preview" id="display-preview" alt="Aperçu de l’interface d’affichage" hidden>
     </dialog>
     <script>
         const API = "/api/devices";
@@ -392,6 +400,7 @@
         const settingsLineSelect = document.getElementById("settings-line");
         const settingsDirectionSelect = document.getElementById("settings-direction");
         const settingsStopSelect = document.getElementById("settings-stop");
+        const settingsInterfaceSelect = document.getElementById("settings-interface");
         const settingsDownstreamStop1Select = document.getElementById("settings-downstream-stop-1");
         const settingsDownstreamStop2Select = document.getElementById("settings-downstream-stop-2");
         let csrfToken = null;
@@ -399,6 +408,8 @@
         let selectedUuid = null;
         let linesLoaded = false;
         let availableLines = [];
+        let availableInterfaces = [];
+        let interfacesLoaded = false;
         let currentStops = [];
         let settingsStops = [];
 
@@ -436,7 +447,9 @@
                 document.querySelector(".subtitle").textContent = "Gérez les appareils et parcourez les lignes du réseau.";
                 document.getElementById("devices-tab").hidden = false;
                 document.getElementById("devices-panel").hidden = false;
-                loadDevices();
+                await loadDevices();
+                await loadInterfaces();
+                renderDevices();
             } else {
                 document.querySelector(".subtitle").textContent = "Consultez les lignes et les arrêts du réseau.";
                 setActiveTab("lines");
@@ -491,6 +504,27 @@
                 lineSelect.replaceChildren(new Option("Erreur lors du chargement", ""));
                 settingsLineSelect.replaceChildren(new Option("Erreur lors du chargement", ""));
                 showNotice(`Impossible de charger les lignes : ${error.message}`, true);
+            }
+        }
+
+        async function loadInterfaces() {
+            if (interfacesLoaded) return;
+            settingsInterfaceSelect.disabled = true;
+            settingsInterfaceSelect.replaceChildren(new Option("Chargement des interfaces…", ""));
+            try {
+                availableInterfaces = await request(`${API}/interfaces`);
+                settingsInterfaceSelect.replaceChildren(new Option(
+                    availableInterfaces.length ? "Choisir une interface" : "Aucune interface disponible",
+                    ""
+                ));
+                for (const displayInterface of availableInterfaces) {
+                    settingsInterfaceSelect.add(new Option(displayInterface.name, displayInterface.id));
+                }
+                settingsInterfaceSelect.disabled = availableInterfaces.length === 0;
+                interfacesLoaded = true;
+            } catch (error) {
+                settingsInterfaceSelect.replaceChildren(new Option("Erreur lors du chargement", ""));
+                showNotice(`Impossible de charger les interfaces : ${error.message}`, true);
             }
         }
 
@@ -880,7 +914,15 @@
 
                 const route = document.createElement("td");
                 route.className = "route";
-                route.textContent = device.line ? `${device.line} · ${device.direction || ""}` : "—";
+                const routeLabel = document.createElement("span");
+                routeLabel.textContent = device.line ? `${device.line} · ${device.direction || ""}` : "—";
+                const displayInterface = availableInterfaces.find(item => item.id === device.interfaceId);
+                const interfaceLabel = document.createElement("span");
+                interfaceLabel.className = "device-interface";
+                interfaceLabel.textContent = displayInterface
+                    ? displayInterface.name
+                    : `Interface : ${device.interfaceId || "epaper"}`;
+                route.append(routeLabel, interfaceLabel);
 
                 const status = document.createElement("td");
                 const badge = document.createElement("span");
@@ -894,7 +936,7 @@
                 actionGroup.append(
                     makeAction("✎", "Modifier les paramètres", () => editDevice(device.uuid)),
                     makeAction("↗", "Consulter les informations", () => showInfo(device.uuid)),
-                    makeAction("▧", "Prévisualiser l’écran e-paper", () => showDisplay(device.uuid)),
+                    makeAction("▧", "Prévisualiser l’interface d’affichage", () => showDisplay(device.uuid)),
                     makeAction("⌫", "Supprimer l’appareil", () => deleteDevice(device.uuid), true)
                 );
                 actions.append(actionGroup);
@@ -936,6 +978,8 @@
                 const device = await request(`${API}/${encodeURIComponent(uuid)}`);
                 await loadLines();
                 if (!linesLoaded) throw new Error("La liste des lignes n’est pas disponible.");
+                await loadInterfaces();
+                if (!interfacesLoaded) throw new Error("La liste des interfaces n’est pas disponible.");
                 selectedUuid = device.uuid;
                 settingsUuid.value = device.uuid;
                 for (const field of settingsFields) {
@@ -948,6 +992,14 @@
                     settingsLineSelect.add(new Option(`${device.line} (indisponible)`, device.line));
                 }
                 settingsLineSelect.value = device.line || "";
+                const selectedInterfaceId = device.interfaceId || "epaper";
+                if (!availableInterfaces.some(item => item.id === selectedInterfaceId)) {
+                    settingsInterfaceSelect.add(new Option(
+                        `${selectedInterfaceId} (indisponible)`,
+                        selectedInterfaceId
+                    ));
+                }
+                settingsInterfaceSelect.value = selectedInterfaceId;
                 settingsDirectionSelect.replaceChildren(new Option("Choisir une direction", ""));
                 settingsDirectionSelect.disabled = !device.line;
                 settingsStopSelect.replaceChildren(new Option("Choisir un arrêt", ""));

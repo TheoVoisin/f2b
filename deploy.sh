@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+default_image="ghcr.io/theovoisin/f2b:latest"
+
 usage() {
   echo "Usage:" >&2
   echo "  $0 local" >&2
-  echo "  $0 push <registry/image:tag>" >&2
+  echo "  $0 push [registry/image:tag]" >&2
 }
 
 mode="${1:-}"
@@ -14,14 +16,14 @@ case "$mode" in
       usage
       exit 2
     fi
-    image="fil-bleu-box:latest"
+    image="$default_image"
     ;;
   push)
-    if [[ "$#" -ne 2 || -z "${2:-}" ]]; then
+    if [[ "$#" -gt 2 || ( "$#" -eq 2 && -z "${2:-}" ) ]]; then
       usage
       exit 2
     fi
-    image="$2"
+    image="${2:-$default_image}"
     ;;
   *)
     usage

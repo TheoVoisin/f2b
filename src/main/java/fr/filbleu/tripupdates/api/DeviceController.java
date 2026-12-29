@@ -10,7 +10,9 @@ import fr.filbleu.tripupdates.api.dto.WeatherForecastResult;
 import fr.filbleu.tripupdates.api.dto.UpcomingTripResult;
 import fr.filbleu.tripupdates.infrastructure.gtfs.GtfsStaticCatalog;
 import fr.filbleu.tripupdates.service.DeviceRegistryService;
-import fr.filbleu.tripupdates.service.EpaperDisplayRenderer;
+import fr.filbleu.tripupdates.service.DisplayInterface;
+import fr.filbleu.tripupdates.service.DisplayInterfaceOption;
+import fr.filbleu.tripupdates.service.DisplayInterfaceRegistry;
 import fr.filbleu.tripupdates.service.LineStatusService;
 import fr.filbleu.tripupdates.service.TripUpdateService;
 import fr.filbleu.tripupdates.service.WeatherForecastService;
@@ -19,7 +21,6 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -36,7 +37,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class DeviceController {
 
     private final DeviceRegistryService deviceRegistryService;
-    private final EpaperDisplayRenderer epaperDisplayRenderer;
+    private final DisplayInterfaceRegistry displayInterfaceRegistry;
     private final TripUpdateService tripUpdateService;
     private final LineStatusService lineStatusService;
     private final WeatherForecastService weatherForecastService;
@@ -44,13 +45,13 @@ public class DeviceController {
 
     public DeviceController(
             DeviceRegistryService deviceRegistryService,
-            EpaperDisplayRenderer epaperDisplayRenderer,
+            DisplayInterfaceRegistry displayInterfaceRegistry,
             TripUpdateService tripUpdateService,
             LineStatusService lineStatusService,
             WeatherForecastService weatherForecastService,
             GtfsStaticCatalog catalog) {
         this.deviceRegistryService = deviceRegistryService;
-        this.epaperDisplayRenderer = epaperDisplayRenderer;
+        this.displayInterfaceRegistry = displayInterfaceRegistry;
         this.tripUpdateService = tripUpdateService;
         this.lineStatusService = lineStatusService;
         this.weatherForecastService = weatherForecastService;
@@ -65,6 +66,11 @@ public class DeviceController {
     @GetMapping
     public List<Device> getDevices() {
         return deviceRegistryService.findAll();
+    }
+
+    @GetMapping("/interfaces")
+    public List<DisplayInterfaceOption> getDisplayInterfaces() {
+        return displayInterfaceRegistry.findAll();
     }
 
     @PostMapping
@@ -89,6 +95,13 @@ public class DeviceController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Device settings are required");
         }
         validateDownstreamStops(request);
+        String interfaceId = request.interfaceId() == null || request.interfaceId().isBlank()
+                ? deviceRegistryService.find(uuid).interfaceId()
+                : request.interfaceId().trim();
+        if (!displayInterfaceRegistry.contains(interfaceId)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Unknown display interface: " + interfaceId);
+        }
         return deviceRegistryService.update(
                 uuid,
                 request.name(),
@@ -96,7 +109,8 @@ public class DeviceController {
                 request.direction(),
                 request.stopId(),
                 request.postalCode(),
-                request.downstreamStopIds());
+                request.downstreamStopIds(),
+                interfaceId);
     }
 
     @DeleteMapping("/{uuid}")
@@ -124,13 +138,15 @@ public class DeviceController {
         return new DeviceInfosResult(device, trips, lineStatus, weather);
     }
 
-    @GetMapping(value = "/{uuid}/display", produces = MediaType.IMAGE_PNG_VALUE)
+    @GetMapping("/{uuid}/display")
     public ResponseEntity<byte[]> getDisplay(@PathVariable("uuid") UUID uuid) throws IOException {
-        byte[] image = epaperDisplayRenderer.render(getInfos(uuid));
+        Device device = deviceRegistryService.find(uuid);
+        DisplayInterface displayInterface = displayInterfaceRegistry.find(device.interfaceId());
+        byte[] display = displayInterface.render(getInfos(uuid));
         return ResponseEntity.ok()
-                .contentType(MediaType.IMAGE_PNG)
+                .contentType(displayInterface.contentType())
                 .cacheControl(CacheControl.noCache())
-                .body(image);
+                .body(display);
     }
 
     private void validateDownstreamStops(DeviceSettingsRequest request) {
