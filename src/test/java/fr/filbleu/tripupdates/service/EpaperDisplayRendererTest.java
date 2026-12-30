@@ -96,8 +96,158 @@ class EpaperDisplayRendererTest {
         BufferedImage standardV2 = ImageIO.read(new ByteArrayInputStream(standardV2Renderer.render(infos)));
 
         assertTrue(countWhitePixels(standardV2, 12, 0, 85, 31) > countWhitePixels(standard, 12, 0, 85, 31));
+        assertTrue(countWhitePixels(standard, 100, 0, 200, 31) > countWhitePixels(standardV2, 100, 0, 200, 31));
+        assertStandardV2ClockIsLeftAndCenteredInHeader(standardV2);
+        assertEquals(0xffffff, standard.getRGB(123, 120) & 0x00ffffff);
+        assertEquals(0x000000, standardV2.getRGB(123, 120) & 0x00ffffff);
+        assertEquals(0xffffff, standardV2.getRGB(124, 120) & 0x00ffffff);
         assertTrue(countBlackPixels(standardV2, 40, 105, 80, 27) > countBlackPixels(standard, 40, 105, 80, 27));
-        assertTrue(countBlackPixels(standardV2, 124, 110, 62, 25) > countBlackPixels(standard, 124, 110, 62, 25));
+        assertTrue(countBlackPixels(standardV2, 128, 110, 62, 25) > countBlackPixels(standard, 124, 110, 62, 25));
+        assertStandardV2ActiveAlertIsVerticallyCentered(standardV2);
+    }
+
+    @Test
+    void emelRegistersAsAnInterfaceAndUsesTheStandardV2Layout() throws Exception {
+        EpaperDisplayRenderer standardRenderer = new EpaperDisplayRenderer();
+        EmelDisplayProperties properties = new EmelDisplayProperties();
+        properties.setDailyMessages(List.of("Je pense à toi <3"));
+        EmelDisplayRenderer emelRenderer = new EmelDisplayRenderer(standardRenderer, properties);
+
+        BufferedImage image = ImageIO.read(new ByteArrayInputStream(emelRenderer.render(deviceInfosWithAlertAndDelay())));
+
+        assertEquals("emel", emelRenderer.id());
+        assertEquals("Emel", emelRenderer.name());
+        assertEquals(MediaType.IMAGE_PNG, emelRenderer.contentType());
+        assertEquals(400, image.getWidth());
+        assertEquals(300, image.getHeight());
+        BufferedImage standard = ImageIO.read(new ByteArrayInputStream(standardRenderer.render(deviceInfosWithAlertAndDelay())));
+        assertTrue(countWhitePixels(standard, 100, 0, 200, 31) > countWhitePixels(image, 100, 0, 200, 31));
+        assertStandardV2ClockIsLeftAndCenteredInHeader(image);
+        assertStandardV2ActiveAlertIsVerticallyCentered(image);
+        DisplayInterfaceRegistry registry = new DisplayInterfaceRegistry(List.of(
+                standardRenderer,
+                new StandardV2DisplayRenderer(standardRenderer),
+                emelRenderer));
+        assertEquals(emelRenderer, registry.find("emel"));
+    }
+
+    @Test
+    void emelUsesConfiguredSpecialDateMessagesAndRandomDailyMessages() {
+        EmelDisplayProperties properties = new EmelDisplayProperties();
+        properties.setDailyMessages(List.of("Phrase un", "Phrase deux"));
+        EmelDisplayRenderer renderer = new EmelDisplayRenderer(new EpaperDisplayRenderer(), properties);
+
+        assertEquals("On est le 17 <3", renderer.messageFor(LocalDate.of(2026, 10, 17)));
+        assertEquals("Joyeux Anniversaire mon amour", renderer.messageFor(LocalDate.of(2026, 6, 20)));
+        assertEquals("A l'année prochaine", renderer.messageFor(LocalDate.of(2026, 12, 31)));
+        assertEquals("Bonne année les p'tits indiens", renderer.messageFor(LocalDate.of(2027, 1, 1)));
+        assertEquals("Pense à souhaiter son anniversaire", renderer.messageFor(LocalDate.of(2026, 9, 6)));
+        assertEquals("Plus qu'une semaine pour son cadeau", renderer.messageFor(LocalDate.of(2026, 8, 31)));
+        assertTrue(properties.getDailyMessages().contains(renderer.messageFor(LocalDate.of(2026, 10, 18))));
+    }
+
+    @Test
+    void emelDisplaysItsMessageOnlyWhenNoAlertsArePublished() throws Exception {
+        EpaperDisplayRenderer standardRenderer = new EpaperDisplayRenderer();
+        EmelDisplayProperties properties = new EmelDisplayProperties();
+        properties.setDailyMessages(List.of("Je pense à toi <3"));
+        EmelDisplayRenderer emelRenderer = new EmelDisplayRenderer(standardRenderer, properties);
+        DeviceInfosResult infos = deviceInfosWithAlertAndDelay();
+
+        BufferedImage standardWithAlert = ImageIO.read(new ByteArrayInputStream(standardRenderer.renderStandardV2(infos)));
+        BufferedImage emelWithAlert = ImageIO.read(new ByteArrayInputStream(emelRenderer.render(infos)));
+        assertRegionsEqual(standardWithAlert, emelWithAlert, 249, 39, 139, 33);
+
+        LineStatusResult noAlerts = new LineStatusResult(
+                "2",
+                "NO_PUBLISHED_ALERTS",
+                true,
+                Instant.parse("2026-10-19T09:00:00Z"),
+                Instant.parse("2026-10-19T09:00:00Z"),
+                List.of());
+        DeviceInfosResult withoutAlerts = new DeviceInfosResult(
+                infos.device(),
+                infos.trips(),
+                noAlerts,
+                infos.weather());
+        BufferedImage standardWithoutAlerts =
+                ImageIO.read(new ByteArrayInputStream(standardRenderer.renderStandardV2(withoutAlerts)));
+        BufferedImage emelWithoutAlerts = ImageIO.read(new ByteArrayInputStream(emelRenderer.render(withoutAlerts)));
+        assertTrue(countBlackPixels(emelWithoutAlerts, 249, 39, 139, 33) > 0);
+        assertTrue(!imagesEqual(standardWithoutAlerts, emelWithoutAlerts));
+
+        LineStatusResult unavailableStatus = new LineStatusResult(
+                "2",
+                "FEED_UNAVAILABLE",
+                false,
+                null,
+                null,
+                List.of());
+        DeviceInfosResult withUnavailableFeed = new DeviceInfosResult(
+                infos.device(),
+                infos.trips(),
+                unavailableStatus,
+                infos.weather());
+        BufferedImage standardWithUnavailableFeed =
+                ImageIO.read(new ByteArrayInputStream(standardRenderer.renderStandardV2(withUnavailableFeed)));
+        BufferedImage emelWithUnavailableFeed =
+                ImageIO.read(new ByteArrayInputStream(emelRenderer.render(withUnavailableFeed)));
+        assertRegionsEqual(standardWithUnavailableFeed, emelWithUnavailableFeed, 249, 39, 139, 33);
+    }
+
+    private void assertRegionsEqual(
+            BufferedImage expected, BufferedImage actual, int x, int y, int width, int height) {
+        for (int pixelY = y; pixelY < y + height; pixelY++) {
+            for (int pixelX = x; pixelX < x + width; pixelX++) {
+                assertEquals(expected.getRGB(pixelX, pixelY), actual.getRGB(pixelX, pixelY));
+            }
+        }
+    }
+
+    private boolean imagesEqual(BufferedImage first, BufferedImage second) {
+        if (first.getWidth() != second.getWidth() || first.getHeight() != second.getHeight()) {
+            return false;
+        }
+        for (int y = 0; y < first.getHeight(); y++) {
+            for (int x = 0; x < first.getWidth(); x++) {
+                if (first.getRGB(x, y) != second.getRGB(x, y)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private void assertStandardV2ActiveAlertIsVerticallyCentered(BufferedImage image) {
+        long pixelCount = 0;
+        double weightedY = 0;
+        for (int y = 39; y < 72; y++) {
+            for (int x = 249; x < 388; x++) {
+                if ((image.getRGB(x, y) & 0x00ffffff) == 0x000000) {
+                    pixelCount++;
+                    weightedY += y;
+                }
+            }
+        }
+        assertTrue(pixelCount > 0);
+        assertTrue(Math.abs(weightedY / pixelCount - 55.5) <= 2.5);
+    }
+
+    private void assertStandardV2ClockIsLeftAndCenteredInHeader(BufferedImage image) {
+        int minX = image.getWidth();
+        int minY = image.getHeight();
+        int maxY = -1;
+        for (int y = 0; y < 39; y++) {
+            for (int x = 0; x < 87; x++) {
+                if ((image.getRGB(x, y) & 0x00ffffff) == 0xffffff) {
+                    minX = Math.min(minX, x);
+                    minY = Math.min(minY, y);
+                    maxY = Math.max(maxY, y);
+                }
+            }
+        }
+        assertTrue(minX < 12);
+        assertTrue(Math.abs((minY + maxY) / 2.0 - 19.5) <= 2.5);
     }
 
     private void assertAlertTextHasNoBorder(BufferedImage image) {

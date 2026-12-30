@@ -60,14 +60,19 @@ public class EpaperDisplayRenderer implements DisplayInterface {
 
     @Override
     public byte[] render(DeviceInfosResult infos) throws IOException {
-        return render(infos, false);
+        return render(infos, false, null);
     }
 
     public byte[] renderStandardV2(DeviceInfosResult infos) throws IOException {
-        return render(infos, true);
+        return render(infos, true, null);
     }
 
-    private byte[] render(DeviceInfosResult infos, boolean largeTypography) throws IOException {
+    public byte[] renderEmel(DeviceInfosResult infos, String noAlertMessage) throws IOException {
+        return render(infos, true, noAlertMessage);
+    }
+
+    private byte[] render(DeviceInfosResult infos, boolean largeTypography, String noAlertMessage)
+            throws IOException {
         BufferedImage image = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_BYTE_BINARY);
         Graphics2D graphics = image.createGraphics();
         try {
@@ -75,7 +80,7 @@ public class EpaperDisplayRenderer implements DisplayInterface {
             graphics.setColor(Color.WHITE);
             graphics.fillRect(0, 0, WIDTH, HEIGHT);
             drawHeader(graphics, infos, largeTypography);
-            drawAlertPanel(graphics, infos.lineStatus());
+            drawAlertPanel(graphics, infos.lineStatus(), largeTypography, noAlertMessage);
             drawTrips(graphics, infos.trips(), 94, largeTypography);
             drawWeather(graphics, infos.weather(), 220);
         } finally {
@@ -94,19 +99,24 @@ public class EpaperDisplayRenderer implements DisplayInterface {
         graphics.fillRect(0, 0, WIDTH, largeTypography ? 39 : 31);
         graphics.setColor(Color.WHITE);
         graphics.setFont(largeTypography ? BOLD.deriveFont(26f) : BOLD);
-        graphics.drawString(LocalTime.now(DISPLAY_ZONE).format(TIME_FORMAT), MARGIN, largeTypography ? 32 : 20);
+        graphics.drawString(
+                LocalTime.now(DISPLAY_ZONE).format(TIME_FORMAT),
+                largeTypography ? 2 : MARGIN,
+                largeTypography ? 30 : 20);
         String date = LocalDate.now(DISPLAY_ZONE).format(DATE_FORMAT).toUpperCase(Locale.FRENCH);
-        graphics.setFont(BOLD);
-        FontMetrics metrics = graphics.getFontMetrics();
-        int dateX = (WIDTH - metrics.stringWidth(date)) / 2;
+        graphics.setFont(largeTypography ? BOLD.deriveFont(9f) : BOLD);
+        FontMetrics dateMetrics = graphics.getFontMetrics();
+        int dateX = (WIDTH - dateMetrics.stringWidth(date)) / 2;
         int headerBaseline = largeTypography ? 25 : 20;
         graphics.drawString(date, dateX, headerBaseline);
         String commune = safe(infos.weather().commune());
-        int communeWidth = Math.max(0, WIDTH - MARGIN - (dateX + metrics.stringWidth(date)) - MARGIN);
+        graphics.setFont(BOLD);
+        FontMetrics communeMetrics = graphics.getFontMetrics();
+        int communeWidth = Math.max(0, WIDTH - MARGIN - (dateX + dateMetrics.stringWidth(date)) - MARGIN);
         drawFitted(
                 graphics,
                 commune,
-                WIDTH - MARGIN - Math.min(metrics.stringWidth(commune), communeWidth),
+                WIDTH - MARGIN - Math.min(communeMetrics.stringWidth(commune), communeWidth),
                 headerBaseline,
                 communeWidth);
 
@@ -131,31 +141,51 @@ public class EpaperDisplayRenderer implements DisplayInterface {
                 .orElse(safe(infos.device().stopId()));
     }
 
-    private void drawAlertPanel(Graphics2D graphics, LineStatusResult status) {
+    private void drawAlertPanel(
+            Graphics2D graphics, LineStatusResult status, boolean largeTypography, String noAlertMessage) {
         int x = 249;
-        int y = 35;
+        int y = largeTypography ? 39 : 35;
         int width = WIDTH - MARGIN - x;
-        int height = 24;
+        int height = largeTypography ? 33 : 24;
         List<LineStatusResult.Alert> alerts = status.alerts();
         graphics.setColor(Color.BLACK);
         if (alerts != null && !alerts.isEmpty()) {
             graphics.setFont(SMALL.deriveFont(Font.BOLD, 9f));
             String label = alerts.size() == 1 ? "ALERTE" : "ALERTE (" + alerts.size() + ")";
-            graphics.drawString(label, x + 4, y + 8);
-
+            FontMetrics labelMetrics = graphics.getFontMetrics();
             graphics.setFont(SMALL);
             String alertText = firstNonBlank(
                     alerts.get(0).header(),
                     alerts.get(0).description(),
                     alerts.get(0).effect(),
                     "Perturbation en cours");
-            drawFitted(graphics, alertText, x + 4, y + 20, width - 8);
-        } else {
+            FontMetrics textMetrics = graphics.getFontMetrics();
+            int lineGap = largeTypography ? 4 : 2;
+            int blockHeight = labelMetrics.getAscent()
+                    + labelMetrics.getDescent()
+                    + lineGap
+                    + textMetrics.getAscent()
+                    + textMetrics.getDescent();
+            int labelBaseline = y + (height - blockHeight) / 2 + labelMetrics.getAscent();
+            graphics.setFont(SMALL.deriveFont(Font.BOLD, 9f));
+            graphics.drawString(label, x + 4, labelBaseline);
             graphics.setFont(SMALL);
+            int textBaseline = labelBaseline
+                    + labelMetrics.getDescent()
+                    + lineGap
+                    + textMetrics.getAscent();
+            drawFitted(graphics, alertText, x + 4, textBaseline, width - 8);
+        } else {
             String message = status.alertFeedAvailable()
-                    ? "Aucune alerte publiee"
+                    ? noAlertMessage == null ? "Aucune alerte publiee" : noAlertMessage
                     : "Flux d'alertes indisponible";
-            drawFitted(graphics, message, x + 4, centeredTextBaseline(graphics, y, height), width - 8);
+            if (largeTypography) {
+                graphics.setFont(SMALL.deriveFont(9f));
+                drawWrappedCentered(graphics, message, x + 4, y, height, width - 8, 9, 2);
+            } else {
+                graphics.setFont(SMALL);
+                drawFitted(graphics, message, x + 4, centeredTextBaseline(graphics, y, height), width - 8);
+            }
         }
     }
 
@@ -233,7 +263,11 @@ public class EpaperDisplayRenderer implements DisplayInterface {
         if (arrivals == null || arrivals.isEmpty()) {
             return;
         }
-        int startX = MARGIN + 112;
+        int startX = MARGIN + (largeTypography ? 116 : 112);
+        if (largeTypography) {
+            graphics.setColor(Color.BLACK);
+            graphics.drawLine(startX - 5, rowTop + 4, startX - 5, rowTop + 46);
+        }
         int availableWidth = WIDTH - MARGIN - startX;
         int columnWidth = availableWidth / arrivals.size();
         for (int index = 0; index < arrivals.size(); index++) {
@@ -419,6 +453,32 @@ public class EpaperDisplayRenderer implements DisplayInterface {
             int lineHeight,
             int maximumLines) {
         FontMetrics metrics = graphics.getFontMetrics();
+        List<String> lines = wrappedLines(text, metrics, width);
+        for (int index = 0; index < Math.min(maximumLines, lines.size()); index++) {
+            drawFitted(graphics, lines.get(index), x, baseline + index * lineHeight, width);
+        }
+    }
+
+    private void drawWrappedCentered(
+            Graphics2D graphics,
+            String text,
+            int x,
+            int top,
+            int height,
+            int width,
+            int lineHeight,
+            int maximumLines) {
+        FontMetrics metrics = graphics.getFontMetrics();
+        List<String> lines = wrappedLines(text, metrics, width);
+        int visibleLines = Math.min(maximumLines, lines.size());
+        int blockHeight = metrics.getAscent() + metrics.getDescent() + (visibleLines - 1) * lineHeight;
+        int firstBaseline = top + (height - blockHeight) / 2 + metrics.getAscent();
+        for (int index = 0; index < visibleLines; index++) {
+            drawFitted(graphics, lines.get(index), x, firstBaseline + index * lineHeight, width);
+        }
+    }
+
+    private List<String> wrappedLines(String text, FontMetrics metrics, int width) {
         List<String> lines = new ArrayList<>();
         StringBuilder line = new StringBuilder();
         for (String word : text.split("\\s+")) {
@@ -435,9 +495,7 @@ public class EpaperDisplayRenderer implements DisplayInterface {
         if (!line.isEmpty()) {
             lines.add(line.toString());
         }
-        for (int index = 0; index < Math.min(maximumLines, lines.size()); index++) {
-            drawFitted(graphics, lines.get(index), x, baseline + index * lineHeight, width);
-        }
+        return lines;
     }
 
     private void drawFitted(Graphics2D graphics, String value, int x, int y, int width) {

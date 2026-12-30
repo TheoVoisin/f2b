@@ -7,6 +7,6 @@
     "stopId" : "TTR:TRRI-1T",
     "postalCode" : "37100",
     "downstreamStopIds" : [ "TTR:PODL-1T", "TTR:GATO-1T" ],
-    "interfaceId" : "standard-v2"
+    "interfaceId" : "emel"
   }
 }

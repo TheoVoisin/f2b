@@ -1002,7 +1002,9 @@
                 }
                 settingsLineSelect.value = device.line || "";
                 const selectedInterfaceId = device.interfaceId || "epaper";
-                if (!availableInterfaces.some(item => item.id === selectedInterfaceId)) {
+                const interfaceOptionExists = Array.from(settingsInterfaceSelect.options)
+                    .some(option => option.value === selectedInterfaceId);
+                if (!interfaceOptionExists) {
                     settingsInterfaceSelect.add(new Option(
                         `${selectedInterfaceId} (indisponible)`,
                         selectedInterfaceId
